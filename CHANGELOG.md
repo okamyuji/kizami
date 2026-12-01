@@ -1,3 +1,9 @@
+## [0.8.11](https://github.com/okamyuji/kizami/compare/v0.8.10...v0.8.11) (2026-12-01)
+
+### Bug Fixes
+
+- **deps:** bump minimatch to pnpm-workspace.yaml) (Dependabot [#105](https://github.com/okamyuji/kizami/issues/105)) ([#63](https://github.com/okamyuji/kizami/issues/63)) ([bdd95f0](https://github.com/okamyuji/kizami/commit/bdd95f023df2d712ea5590952c0afd3aa1b318aa))
+
 ## [0.8.10](https://github.com/okamyuji/kizami/compare/v0.8.9...v0.8.10) (2026-11-01)
 
 ### Bug Fixes
