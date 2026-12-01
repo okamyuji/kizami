@@ -1,7 +1,7 @@
 import { unfence } from './helpers/fence';
 import { VERSION } from '../src/version';
 import { copyRecentTranscript } from './helpers/recent-transcript';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import * as fs from 'node:fs';
@@ -1370,6 +1370,9 @@ describe('cli commands', () => {
     });
 
     it('reports repaired sessions even when nothing else changed', async () => {
+      // 固定の会話時刻（2026-09-01）が保持期間（90日）を外れないよう、現在時刻を固定する
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-17T12:00:00.000Z') });
+      onTestFinished(() => vi.useRealTimers());
       process.env['HOME'] = path.join(tmpDir, 'home-repair');
       const dir = path.join(tmpDir, 'home-repair', '.claude', 'projects', '-p');
       fs.mkdirSync(dir, { recursive: true });

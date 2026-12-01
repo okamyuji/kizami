@@ -568,6 +568,9 @@ describe('recoverTranscripts', () => {
   });
 });
 
+// フィクスチャの会話時刻（2026-09 から 2026-10）に合わせた現在時刻。実時刻だと日が経つと保持期間を外れる
+const FIXTURE_NOW = new Date('2026-10-17T12:00:00.000Z');
+
 describe('recoverTranscripts refreshes grown legacy sessions', () => {
   let tmpDir: string;
   let dbPath: string;
@@ -593,6 +596,8 @@ describe('recoverTranscripts refreshes grown legacy sessions', () => {
     });
 
   beforeEach(() => {
+    // 固定の会話時刻が保持期間（90日）を外れないよう、現在時刻を固定する
+    vi.useFakeTimers({ toFake: ['Date'], now: FIXTURE_NOW });
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kizami-refresh-'));
     dbPath = path.join(tmpDir, 'test.db');
     jsonlDir = path.join(tmpDir, 'jsonl');
@@ -613,7 +618,10 @@ describe('recoverTranscripts refreshes grown legacy sessions', () => {
     );
   });
 
-  afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.useRealTimers();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
 
   function appendTurn(): void {
     fs.appendFileSync(
@@ -919,6 +927,8 @@ describe('recoverTranscripts repairs sessions imported with the wrong time or pr
     });
 
   beforeEach(() => {
+    // 固定の会話時刻が保持期間（90日）を外れないよう、現在時刻を固定する
+    vi.useFakeTimers({ toFake: ['Date'], now: FIXTURE_NOW });
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kizami-repair-'));
     dbPath = path.join(tmpDir, 'test.db');
     jsonlDir = path.join(tmpDir, 'jsonl');
@@ -939,7 +949,10 @@ describe('recoverTranscripts repairs sessions imported with the wrong time or pr
     );
   });
 
-  afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.useRealTimers();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
 
   const sql = (statement: string, ...params: string[]) => {
     const db = getDatabase(dbPath);
