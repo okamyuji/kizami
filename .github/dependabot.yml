@@ -13,3 +13,7 @@ updates:
         update-types: [minor, patch]
       major:
         update-types: [major]
+    ignore:
+      # semantic-release 26 は Node 26.13 以上を要求する。engines（>=24.15.0）と Dependabot の Node 24 では入れられず、更新ジョブが毎週失敗する
+      - dependency-name: semantic-release
+        versions: [">=26"]
