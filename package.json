@@ -42,8 +42,8 @@
     "sqlite-vec": "0.1.9"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@semantic-release/changelog": "7.0.0",
     "@semantic-release/exec": "7.1.0",
@@ -53,17 +53,17 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/better-sqlite3": "9.6.0",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "conventional-changelog-conventionalcommits": "10.4.1",
     "husky": "9.1.7",
-    "lint-staged": "17.6.2",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
+    "lint-staged": "17.6.3",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
     "secretlint": "^14.1.0",
     "semantic-release": "25.0.9",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }
