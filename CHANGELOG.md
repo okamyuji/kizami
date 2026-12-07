@@ -1,3 +1,9 @@
+## [0.8.13](https://github.com/okamyuji/kizami/compare/v0.8.12...v0.8.13) (2026-12-07)
+
+### Bug Fixes
+
+- **deps:** bump minimatch to 11.0.10 and cross-spawn to 7.1.1 ([#67](https://github.com/okamyuji/kizami/issues/67)) ([e7bb72d](https://github.com/okamyuji/kizami/commit/e7bb72daf8cab3d5e481643dceb424bdd219e066))
+
 ## [0.8.12](https://github.com/okamyuji/kizami/compare/v0.8.11...v0.8.12) (2026-12-01)
 
 ### Bug Fixes
