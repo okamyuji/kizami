@@ -1,3 +1,9 @@
+## [0.8.14](https://github.com/okamyuji/kizami/compare/v0.8.13...v0.8.14) (2026-12-16)
+
+### Bug Fixes
+
+- **deps:** dedupe semver to 7.8.6 (GHSA-rfgr-cjwv-66j6) ([#70](https://github.com/okamyuji/kizami/issues/70)) ([0eb0eb0](https://github.com/okamyuji/kizami/commit/0eb0eb0afd3dc7b17775d33d17b27c17b0fa4774))
+
 ## [0.8.13](https://github.com/okamyuji/kizami/compare/v0.8.12...v0.8.13) (2026-12-07)
 
 ### Bug Fixes
