@@ -187,6 +187,95 @@ describe('JsonlTransactionWriter', () => {
     }
   });
 
+  const frame = (txId: string, targetPath: string, overrides: Partial<TurnCheckpointV2> = {}) =>
+    serializeV2Transaction([makePayload(overrides)], {
+      txId,
+      createdAt: '2026-06-21T00:00:00.000Z',
+      targetPath,
+    });
+
+  const editCommit = (lines: string[], change: object): string[] => [
+    ...lines.slice(0, -1),
+    JSON.stringify({ ...(JSON.parse(lines.at(-1) ?? '') as object), ...change }),
+  ];
+
+  it.each([
+    ['record count', (lines: string[]) => editCommit(lines, { recordCount: 2 })],
+    ['digest', (lines: string[]) => editCommit(lines, { payloadDigest: 'wrong' })],
+    [
+      'transaction ID',
+      (lines: string[]) => [
+        ...frame('tx-other', '').allLines.slice(0, -1),
+        ...editCommit(lines, {
+          payloadDigest: frame('tx-other', '').payloadDigest,
+        }).slice(-1),
+      ],
+    ],
+    [
+      'payload shape',
+      (lines: string[]) => [
+        lines[0],
+        '{"unknown":true}',
+        ...editCommit(lines, { payloadDigest: computePayloadDigest(['{"unknown":true}']) }).slice(
+          -1
+        ),
+      ],
+    ],
+  ])('does not treat a frame with a wrong %s as committed', (_name, corrupt) => {
+    const dir = makeTmpDir();
+    const writer = new JsonlTransactionWriter(dir);
+    try {
+      const targetPath = path.join(dir, 'test.jsonl');
+      const transaction = frame('tx-1', targetPath);
+      fs.writeFileSync(targetPath, corrupt(transaction.allLines).join('\n') + '\n', {
+        mode: 0o600,
+      });
+
+      const { receipt } = writer.withExclusiveTransaction((locked) =>
+        locked.appendPrepared(transaction)
+      );
+
+      expect(receipt.status).toBe('inserted');
+    } finally {
+      writer.close();
+    }
+  });
+
+  it('rejects a file that commits one txId with two payloads', () => {
+    const dir = makeTmpDir();
+    const writer = new JsonlTransactionWriter(dir);
+    try {
+      const targetPath = path.join(dir, 'test.jsonl');
+      const second = frame('tx-1', targetPath, { contentHash: 'second' });
+      const lines = [...frame('tx-1', targetPath).allLines, ...second.allLines];
+      fs.writeFileSync(targetPath, lines.join('\n') + '\n', { mode: 0o600 });
+
+      expect(() =>
+        writer.withExclusiveTransaction((locked) => locked.appendPrepared(second))
+      ).toThrow(/different payload/);
+    } finally {
+      writer.close();
+    }
+  });
+
+  it('rejects indexing a committed txId with a different digest', () => {
+    const dir = makeTmpDir();
+    const writer = new JsonlTransactionWriter(dir);
+    try {
+      expect(() =>
+        writer.withExclusiveTransaction((locked) => {
+          const { transaction } = locked.appendPrepared(
+            frame('tx-1', path.join(dir, 'test.jsonl'))
+          );
+          locked.applyCommittedToIndex(transaction);
+          locked.applyCommittedToIndex({ ...transaction, payloadDigest: 'other' });
+        })
+      ).toThrow(/different payload/);
+    } finally {
+      writer.close();
+    }
+  });
+
   it('rejects a cached txId reused with a different payload before appending', () => {
     const dir = makeTmpDir();
     const writer = new JsonlTransactionWriter(dir);

@@ -307,7 +307,7 @@ export interface LockedJsonlWriter {
 export class JsonlTransactionWriter {
   private lockDb: Database.Database;
 
-  constructor(private readonly jsonlDir: string) {
+  constructor(jsonlDir: string) {
     ensureJsonlDir(jsonlDir);
     const lockDbPath = path.join(jsonlDir, WRITER_LOCK_DB);
     fs.mkdirSync(path.dirname(lockDbPath), { recursive: true });
@@ -346,7 +346,7 @@ export class JsonlTransactionWriter {
   }
 
   withExclusiveTransaction<T>(operation: (writer: LockedJsonlWriter) => T): T {
-    const impl = new LockedJsonlWriterImpl(this.lockDb, this.jsonlDir);
+    const impl = new LockedJsonlWriterImpl(this.lockDb);
     // 既定の deferred は最初の書き込みまでロックを取らず、追記が先に走る。BEGIN IMMEDIATE で入口から排他にする
     return this.lockDb.transaction(() => operation(impl)).immediate();
   }
@@ -449,6 +449,25 @@ function getFileIdentity(filePath: string): string | undefined {
   }
 }
 
+interface ActiveTransaction {
+  txId: string;
+  recordCount: number;
+  valid: boolean;
+  digest: ReturnType<typeof createHash>;
+}
+
+function commitsActive(
+  active: ActiveTransaction,
+  commit: { txId: string; recordCount: number; payloadDigest: string }
+): boolean {
+  return (
+    active.valid &&
+    commit.txId === active.txId &&
+    commit.recordCount === active.recordCount &&
+    commit.payloadDigest === active.digest.digest('hex')
+  );
+}
+
 class LockedJsonlWriterImpl implements LockedJsonlWriter {
   private stmts: {
     getTurnHead: Database.Statement;
@@ -469,10 +488,7 @@ class LockedJsonlWriterImpl implements LockedJsonlWriter {
     upsertCommitScanState: Database.Statement;
   };
 
-  constructor(
-    private db: Database.Database,
-    private jsonlDir: string
-  ) {
+  constructor(db: Database.Database) {
     this.stmts = {
       getTurnHead: db.prepare(
         'SELECT session_id, turn_key, history_epoch, revision, content_hash, observed_through, source_order FROM turn_heads WHERE session_id = ? AND turn_key = ?'
@@ -729,26 +745,12 @@ class LockedJsonlWriterImpl implements LockedJsonlWriter {
         ctimeMs: scanState.ctime_ms,
       };
       if (sameSnapshot(current, indexed)) {
-        const cached = this.stmts.getCommitted.get(targetPath, txId) as
-          | { payload_digest: string }
-          | undefined;
-        if (!cached) return false;
-        if (cached.payload_digest !== payloadDigest) {
-          throw new Error(`Transaction ID ${txId} is already committed with a different payload`);
-        }
-        return true;
+        return this.isCommitted(targetPath, txId, payloadDigest);
       }
     }
 
     this.stmts.deleteCommittedByFile.run(targetPath);
-    let active:
-      | {
-          txId: string;
-          recordCount: number;
-          valid: boolean;
-          digest: ReturnType<typeof createHash>;
-        }
-      | undefined;
+    let active: ActiveTransaction | undefined;
 
     const scanned = forEachPrivateFileLine(targetPath, (line) => {
       if (line === undefined) {
@@ -777,22 +779,8 @@ class LockedJsonlWriterImpl implements LockedJsonlWriter {
       }
 
       if (isJsonlV2Record(parsed) && parsed.type === 'tx_commit') {
-        if (!active) return;
-        const digest = active.digest.digest('hex');
-        if (
-          active.valid &&
-          parsed.txId === active.txId &&
-          parsed.recordCount === active.recordCount &&
-          parsed.payloadDigest === digest
-        ) {
-          const cached = this.stmts.getCommitted.get(targetPath, parsed.txId) as
-            | { payload_digest: string }
-            | undefined;
-          if (cached && cached.payload_digest !== parsed.payloadDigest) {
-            throw new Error(
-              `Transaction ID ${parsed.txId} is already committed with a different payload`
-            );
-          }
+        if (active && commitsActive(active, parsed)) {
+          this.isCommitted(targetPath, parsed.txId, parsed.payloadDigest);
           this.stmts.upsertCommitted.run(targetPath, parsed.txId, parsed.payloadDigest);
         }
         active = undefined;
@@ -817,6 +805,10 @@ class LockedJsonlWriterImpl implements LockedJsonlWriter {
       scanned.ctimeMs
     );
 
+    return this.isCommitted(targetPath, txId, payloadDigest);
+  }
+
+  private isCommitted(targetPath: string, txId: string, payloadDigest: string): boolean {
     const cached = this.stmts.getCommitted.get(targetPath, txId) as
       | { payload_digest: string }
       | undefined;
@@ -828,14 +820,7 @@ class LockedJsonlWriterImpl implements LockedJsonlWriter {
   }
 
   applyCommittedToIndex(transaction: CommittedTransaction): void {
-    const cached = this.stmts.getCommitted.get(transaction.filePath, transaction.txId) as
-      | { payload_digest: string }
-      | undefined;
-    if (cached && cached.payload_digest !== transaction.payloadDigest) {
-      throw new Error(
-        `Transaction ID ${transaction.txId} is already committed with a different payload`
-      );
-    }
+    this.isCommitted(transaction.filePath, transaction.txId, transaction.payloadDigest);
     this.stmts.upsertCommitted.run(
       transaction.filePath,
       transaction.txId,
