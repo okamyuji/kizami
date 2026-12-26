@@ -8,6 +8,8 @@ export default defineConfig({
     // threads では better-sqlite3 を含む実行が SIGSEGV で止まる(2回再現)。forks では完走した
     pool: 'forks',
     env: {
+      // 利用者がこの変数を設定していても、テストが本物の JSONL に書かないようにする。空文字は未設定と同じ扱いになる
+      KIZAMI_JSONL_DIR: '',
       KIZAMI_TRANSCRIPT_ARCHIVE_DIR: join(tmpdir(), 'kizami-test-transcripts'),
       // 上の上書きが変異体やテストで外れても、既定パスが実ホームに落ちないようにする。
       XDG_DATA_HOME: join(tmpdir(), 'kizami-test-xdg', 'data'),
