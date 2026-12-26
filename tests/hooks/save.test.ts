@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -6,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { getDatabase } from '../../src/db/connection';
 import { initializeSchema } from '../../src/db/schema';
 import { Store } from '../../src/db/store';
-import { handleSave, archiveHookTranscript } from '../../src/hooks/save';
+import { handleSave, archiveHookTranscript, runSave } from '../../src/hooks/save';
 
 describe('handleSave', () => {
   let tmpDir: string;
@@ -325,6 +326,46 @@ describe('handleSave', () => {
 });
 
 describe('runSave archiving', () => {
+  it('archives the transcript named on stdin before saving', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kizami-runsave-stdin-'));
+    const signals = ['SIGINT', 'SIGTERM'] as const;
+    const before = signals.map((s) => process.listeners(s));
+    try {
+      vi.stubEnv('KIZAMI_TRANSCRIPT_ARCHIVE_DIR', path.join(tmpDir, 'archive'));
+      const cfgPath = path.join(tmpDir, 'config.json');
+      fs.writeFileSync(
+        cfgPath,
+        JSON.stringify({
+          database: { path: path.join(tmpDir, 'test.db') },
+          storage: { jsonlDir: path.join(tmpDir, 'jsonl') },
+        })
+      );
+      const transcript = path.join(tmpDir, '-proj', 'cdcd3434.jsonl');
+      fs.mkdirSync(path.dirname(transcript));
+      fs.copyFileSync(path.resolve(__dirname, '../fixtures/sample-transcript.jsonl'), transcript);
+      const payload = JSON.stringify({
+        session_id: 'cdcd3434',
+        transcript_path: transcript,
+        cwd: tmpDir,
+        hook_event_name: 'Stop',
+      });
+      vi.spyOn(process, 'stdin', 'get').mockReturnValue(
+        Readable.from([Buffer.from(payload)]) as typeof process.stdin
+      );
+
+      await runSave(cfgPath);
+
+      expect(fs.existsSync(path.join(tmpDir, 'archive', '-proj', 'cdcd3434.jsonl'))).toBe(true);
+    } finally {
+      signals.forEach((s, i) => {
+        for (const l of process.listeners(s)) if (!before[i].includes(l)) process.off(s, l);
+      });
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it('archives the transcript when the save hook runs for claude', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kizami-runsave-'));
     try {

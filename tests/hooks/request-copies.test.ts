@@ -6,7 +6,9 @@ import { getDatabase } from '../../src/db/connection';
 import { initializeSchema } from '../../src/db/schema';
 import { Store } from '../../src/db/store';
 import { recoverTranscripts } from '../../src/hooks/recover';
-import { deleteChunkEverywhere } from '../../src/archive/deletions';
+import { deleteChunkEverywhere, deletionsFile, loadDeletions } from '../../src/archive/deletions';
+import { compactSessions } from '../../src/jsonl/compact';
+import { appendChunkDeletion } from '../../src/jsonl/deletion';
 import { loadConfig, getDefaultConfig } from '../../src/config';
 import { repairRequestCopies, stripRequestCopy } from '../../src/hooks/request-copies';
 import { foldCanonicalHistory } from '../../src/jsonl/fold';
@@ -275,6 +277,44 @@ describe('recoverTranscripts removes api-request-blob copies saved as turns', ()
 
     expect(query('SELECT id FROM chunks WHERE external_id = ?', second.external_id)).toEqual([]);
     expect(contents()).toContain('[User]\nlong question');
+  });
+
+  const repair = async () => {
+    const db = getDatabase(dbPath);
+    try {
+      initializeSchema(db);
+      return await repairRequestCopies({
+        config: loadConfig(configPath),
+        store: new Store(db),
+        compact: compactSessions,
+      });
+    } finally {
+      db.close();
+    }
+  };
+
+  it.each([
+    ['a v1 turn cannot be planned', 'findMissingExternalIds'],
+    ['the full-text index cannot be purged', 'purgeDeletedIndexEntries'],
+  ] as const)('keeps no file marks when %s, so the next run tries again', async (_, method) => {
+    await importAsBefore(polluted);
+    const spy = vi.spyOn(Store.prototype, method).mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    try {
+      expect((await repair()).errors).toBe(1);
+      expect(fs.existsSync(stateFile())).toBe(false);
+      expect((await repair()).errors).toBe(0);
+      expect(fs.existsSync(stateFile())).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('remembers the sessions whose chunks the JSONL store says were deleted', async () => {
+    appendChunkDeletion(jsonlDir, 'deleted-0001', 'gone');
+    await repair();
+    expect([...loadDeletions(deletionsFile(dbPath)).chunkSessions]).toEqual(['deleted-0001']);
   });
 
   it('writes the v1 rows left after the copy under the numbers of the rows they replace', async () => {
