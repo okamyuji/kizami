@@ -14,7 +14,17 @@ import { JsonlTransactionWriter, JsonlWriter } from '../../src/jsonl/writer';
 import type { JsonlChunkRecord } from '../../src/jsonl/types';
 
 // fsync の抜けと閉じ忘れは書いた内容に現れないので、node:fs の呼び出し順で確かめる
-vi.mock('node:fs', { spy: true });
+// モジュール全体を監視すると、Node 24 では JSONL を読むストリームが終わらない。確かめる関数だけを差し替える
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  const spied = {
+    openSync: vi.fn(real.openSync),
+    fsyncSync: vi.fn(real.fsyncSync),
+    closeSync: vi.fn(real.closeSync),
+    renameSync: vi.fn(real.renameSync),
+  };
+  return { ...real, ...spied, default: { ...real, ...spied } };
+});
 
 interface FileEvent {
   order: number;
@@ -98,6 +108,8 @@ describe('durability of the JSONL store', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    // 使われずに残った mockImplementationOnce を次のテストへ持ち越さない
+    vi.resetAllMocks();
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 

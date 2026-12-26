@@ -122,7 +122,7 @@ export default {
     'src/jsonl/rebuild.ts:56-57',
     'src/db/store.ts:218-230',
     'src/db/store.ts:490-541',
-    'src/db/store.ts:607-610',
+    'src/db/store.ts:624-624',
     'src/db/store.ts:669-739',
     'src/config.ts:65-67',
     'src/config.ts:144-190',
