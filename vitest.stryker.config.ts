@@ -24,6 +24,7 @@ export default defineConfig({
       'tests/checkpoint/recovery.test.ts',
       'tests/jsonl/fold.test.ts',
       'tests/jsonl/compact.test.ts',
+      'tests/jsonl/durability.test.ts',
       'tests/jsonl/compact-guards.test.ts',
       'tests/jsonl/concurrent-writer.test.ts',
       'tests/jsonl/transaction-writer.test.ts',

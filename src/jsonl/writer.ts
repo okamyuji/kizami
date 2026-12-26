@@ -158,13 +158,11 @@ export class JsonlWriter {
 
     // 正本を差し替える圧縮と、ほかの書き手の追記がぶつからないよう、同じロックの中で書く
     const txWriter = new JsonlTransactionWriter(this.jsonlDir);
-    // Stryker disable BlockStatement: 閉じ忘れは接続が残るだけで、短命なプロセスの書いた内容は変わらない
     try {
       txWriter.withExclusiveTransaction(() => appendToFile(filePath, lines));
     } finally {
       txWriter.close();
     }
-    // Stryker restore BlockStatement
     enforcePrivateFile(filePath);
     return filePath;
   }
@@ -172,14 +170,12 @@ export class JsonlWriter {
 
 function appendToFile(filePath: string, lines: string): void {
   const fd = openPrivateFileForAppend(filePath);
-  // Stryker disable BlockStatement: 閉じ忘れは fd が残るだけで、短命なプロセスの書いた内容は変わらない
   try {
     writeAllSync(fd, lines);
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
   }
-  // Stryker restore BlockStatement
 }
 
 // --- v2 Transaction Writer ---

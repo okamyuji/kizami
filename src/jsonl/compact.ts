@@ -151,14 +151,12 @@ function writeCompacted(plan: FilePlan): string {
   pieces.push(original.subarray(cursor));
   const tmp = `${plan.file}.compact-${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
   const fd = fs.openSync(tmp, 'wx', 0o600);
-  // Stryker disable BlockStatement: 閉じ忘れは fd が残るだけで、短命なプロセスの書いた内容は変わらない
   try {
     fs.writeSync(fd, Buffer.concat(pieces));
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
   }
-  // Stryker restore BlockStatement
   return tmp;
 }
 
@@ -170,7 +168,6 @@ function sameHistory(a: CanonicalHistory, b: CanonicalHistory): boolean {
   return view(a) === view(b);
 }
 
-// Stryker disable BlockStatement: fsync 抜けは電源断のときだけ差が出て、閉じ忘れは fd が残るだけ。テストでは観測できない
 function fsyncDir(dir: string): void {
   const fd = fs.openSync(dir, 'r');
   try {
@@ -179,7 +176,6 @@ function fsyncDir(dir: string): void {
     fs.closeSync(fd);
   }
 }
-// Stryker restore BlockStatement
 
 /** 解析した時から元ファイルが変わっていなければ差し替える。ロックの中で呼ぶ。 */
 function replaceUnchanged(jsonlDir: string, plans: FilePlan[], tmps: string[]): boolean {
@@ -194,13 +190,11 @@ function replaceUnchanged(jsonlDir: string, plans: FilePlan[], tmps: string[]): 
 function swap(jsonlDir: string, plans: FilePlan[], tmps: string[]): boolean {
   const writer = new JsonlTransactionWriter(jsonlDir);
   let swapped: boolean;
-  // Stryker disable BlockStatement: 閉じ忘れは接続が残るだけで、短命なプロセスの結果は変わらない
   try {
     swapped = writer.withExclusiveTransaction(() => replaceUnchanged(jsonlDir, plans, tmps));
   } finally {
     writer.close();
   }
-  // Stryker restore BlockStatement
   return swapped;
 }
 

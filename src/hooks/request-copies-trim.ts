@@ -145,13 +145,11 @@ function applyToDb(store: Store, cp: TurnCheckpointV2, deletedIds: Set<string>):
 
 function withLockedWriter(jsonlDir: string, fn: (writer: LockedJsonlWriter) => void): void {
   const writer = new JsonlTransactionWriter(jsonlDir);
-  // Stryker disable BlockStatement: 閉じ忘れは接続が残るだけで、短命なプロセスの結果は変わらない
   try {
     writer.withExclusiveTransaction(fn);
   } finally {
     writer.close();
   }
-  // Stryker restore BlockStatement
   return;
 }
 

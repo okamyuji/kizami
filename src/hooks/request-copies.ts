@@ -72,13 +72,11 @@ function containsSignature(file: string, from: number, size: number): boolean {
   // Stryker disable next-line ArithmeticOperator: 大きく取っても読めるのはファイルの終わりまでで、残りは 0 のまま目印に当たらない
   const buffer = Buffer.alloc(size - from);
   const fd = fs.openSync(file, 'r');
-  // Stryker disable BlockStatement: 閉じ忘れは fd が残るだけで、短命なプロセスの結果は変わらない
   try {
     fs.readSync(fd, buffer, 0, buffer.length, from);
   } finally {
     fs.closeSync(fd);
   }
-  // Stryker restore BlockStatement
   return buffer.includes(RAW_SIGNATURE);
 }
 

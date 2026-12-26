@@ -36,6 +36,15 @@ describe('resolveVerifiedErrors', () => {
     expect(result[0]).toMatchObject({ failureCount: 2, successTurnKey: 'turn-3' });
   });
 
+  it('reports a resolution once when the command succeeds again', () => {
+    const result = resolveVerifiedErrors([
+      observation('failed', '1'),
+      observation('succeeded', '2'),
+      observation('succeeded', '3'),
+    ]);
+    expect(result.map((r) => r.successTurnKey)).toEqual(['turn-2']);
+  });
+
   it('ignores success-only and unknown observations', () => {
     expect(
       resolveVerifiedErrors([observation('unknown', '1'), observation('succeeded', '2')])

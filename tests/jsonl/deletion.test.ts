@@ -366,3 +366,36 @@ describe('scanSessions', () => {
     ]);
   });
 });
+
+describe('how a deletion is committed', () => {
+  it('records the appended deletion in the writer index', () => {
+    const dir = makeTmpDir();
+    appendChunkDeletion(dir, 's1', 'x1');
+    const db = new Database(path.join(dir, '.writer-lock.sqlite'), { readonly: true });
+    try {
+      const rows = db.prepare('SELECT file_path FROM committed_transactions').all();
+      expect(rows).toEqual([{ file_path: getJsonlFilePath(dir, new Date()) }]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('writes nothing when the store cannot be reconciled', () => {
+    const dir = makeTmpDir();
+    const probe = new JsonlTransactionWriter(dir);
+    const locked = probe.withExclusiveTransaction((writer) => Object.getPrototypeOf(writer));
+    probe.close();
+    const spy = vi.spyOn(locked, 'reconcileCanonicalIndex').mockReturnValue({
+      status: 'cold',
+      reason: 'partial transaction',
+    });
+    try {
+      expect(() => appendChunkDeletion(dir, 's1', 'x1')).toThrow(
+        'JSONL store is cold (partial transaction); nothing was deleted.'
+      );
+      expect(listJsonlFiles(dir)).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

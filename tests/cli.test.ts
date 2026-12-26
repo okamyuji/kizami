@@ -753,6 +753,27 @@ describe('cli commands', () => {
       expect(store.getChunk(1)).toBeUndefined();
     });
 
+    it('leaves no trace of a deleted chunk in the full-text index or the WAL', () => {
+      store.insertChunks([
+        makeChunk({ content: 'qzj' }),
+        makeChunk({ content: 'hello world', chunkIndex: 1 }),
+      ]);
+      const indexed = () =>
+        Buffer.concat(
+          (db.prepare('SELECT block FROM chunks_fts_data').all() as { block: Buffer }[]).map(
+            (r) => r.block
+          )
+        ).includes('qzj');
+      expect(indexed()).toBe(true);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      cmdDelete({ chunk: '1', config: configPath });
+
+      expect(log).toHaveBeenCalledWith('Chunk 1 deleted.');
+      expect(indexed()).toBe(false);
+      expect(fs.statSync(`${dbPath}-wal`).size).toBe(0);
+    });
+
     it('records a deleted session and removes its archived transcript', () => {
       store.insertChunks([makeChunk()]);
       store.insertSession(makeSession());

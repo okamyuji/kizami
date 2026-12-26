@@ -183,6 +183,22 @@ describe('deleteChunkEverywhere', () => {
     }
   });
 
+  it('removes the deleted text from the session summary', () => {
+    const { config, db, store, chunk } = setup('ext-1');
+    try {
+      store.insertSession({
+        sessionId: 's1',
+        projectPath: '/p',
+        chunkCount: 1,
+        firstMessage: 'body',
+      });
+      deleteChunkEverywhere(store, config, chunk);
+      expect(JSON.stringify(store.getSession('s1'))).not.toContain('body');
+    } finally {
+      db.close();
+    }
+  });
+
   it('deletes a chunk without an external id from the DB only and reports it', () => {
     const { config, db, store, chunk } = setup(undefined);
     try {

@@ -11,6 +11,7 @@ import {
   loadRecoverMarks,
   saveRecoverMarks,
   refreshIfGrown,
+  repairIfMisdated,
   isRepairDone,
   markRepairDone,
 } from '../../src/hooks/refresh';
@@ -120,6 +121,25 @@ describe('refreshIfGrown outcomes', () => {
 
   it('returns unchanged without looking further when the size matches the mark', async () => {
     expect(await run(new Map([['s1', fs.statSync(transcript).size]]))).toBe('unchanged');
+  });
+
+  it('records the transcript size after repairing a misdated session', async () => {
+    legacySession(1);
+    const marks = new Map<string, number>();
+    const repaired = await repairIfMisdated(
+      {
+        config,
+        store,
+        sessionId: 's1',
+        transcriptPath: transcript,
+        marks,
+        deletedChunkDigests: new Set(),
+        deletedChunkSessions: new Set(),
+      },
+      '/elsewhere'
+    );
+    expect(repaired).toBe(true);
+    expect(marks.get('s1')).toBe(fs.statSync(transcript).size);
   });
 
   it('returns skipped for a session that has no legacy rows', async () => {
