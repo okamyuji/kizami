@@ -59,11 +59,11 @@
     "lint-staged": "17.7.1",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.98.0",
-    "secretlint": "^15.1.0",
+    "secretlint": "^15.4.0",
     "semantic-release": "25.0.9",
     "tsx": "4.23.16",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
